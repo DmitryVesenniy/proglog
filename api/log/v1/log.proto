@@ -4,8 +4,46 @@ package log.v1;
 
 option go_package = "github.com/DmitryVesenniy/proglog/gen/log/v1";
 
+// LogService предоставляет API для работы с логами
+service LogService {
+  rpc Produce(ProduceRequest) returns (ProduceResponse) {}
+  rpc Consume(ConsumeRequest) returns (ConsumeResponse) {}
+  rpc ProduceStream(stream ProduceStreamRequest) returns (stream ProduceResponse) {}
+  rpc ConsumeStream(ConsumeStreamRequest) returns (stream ConsumeResponse) {}
+}
+
 // Record запись лога
 message Record {
   bytes value = 1;
   uint64 offset = 2;
+}
+
+// ProduceRequest содержит одну запись для добавления в журнал
+message ProduceRequest  {
+  Record record = 1;
+}
+
+// ProduceResponse возвращает offset записи
+message ProduceResponse  {
+  uint64 offset = 1;
+}
+
+// ConsumeStreamRequest задаёт начальный offset для чтения
+message ConsumeRequest {
+  uint64 offset = 1;
+}
+
+// ConsumeResponse возвращает результат запроса
+message ConsumeResponse {
+  Record record = 2;
+}
+
+// ProduceStreamRequest содержит одну запись для добавления в журнал.
+message ProduceStreamRequest {
+  Record record = 1;
+}
+
+// ConsumeStreamRequest задаёт начальный offset для чтения потока.
+message ConsumeStreamRequest {
+  uint64 offset = 1;
 }
