@@ -13,6 +13,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+
 	srv := http.NewHTTPServer(":8080", journal.New(storage))
 	log.Fatal(srv.ListenAndServe())
 }
