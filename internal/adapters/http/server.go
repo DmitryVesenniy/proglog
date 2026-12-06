@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/DmitryVesenniy/proglog/internal/domain"
 	"github.com/DmitryVesenniy/proglog/internal/domain/entities"
 )
 
@@ -82,7 +83,7 @@ func (s *httpServer) handleConsume(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	record, err := s.log.Read(req.Offset)
-	if errors.Is(err, entities.ErrOffsetNotFound) {
+	if errors.Is(err, domain.ErrOffsetNotFound) {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}

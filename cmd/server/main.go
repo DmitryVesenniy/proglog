@@ -9,10 +9,10 @@ import (
 )
 
 func main() {
-	_log, err := filelog.NewLog("", filelog.Config{})
+	storage, err := filelog.NewLog("", filelog.Config{})
 	if err != nil {
 		log.Fatal(err)
 	}
-	srv := http.NewHTTPServer(":8080", journal.New(_log))
+	srv := http.NewHTTPServer(":8080", journal.New(storage))
 	log.Fatal(srv.ListenAndServe())
 }

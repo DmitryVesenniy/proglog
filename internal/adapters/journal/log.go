@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	v1 "github.com/DmitryVesenniy/proglog/gen/log/v1"
+	"github.com/DmitryVesenniy/proglog/internal/domain"
 	"github.com/DmitryVesenniy/proglog/internal/domain/entities"
 	"google.golang.org/protobuf/proto"
 )
@@ -13,6 +14,8 @@ type Storage interface {
 	Append(encode func(offset uint64) ([]byte, error)) (uint64, error)
 	// Read returns entities.ErrOffsetNotFound (possibly wrapped) for a missing offset.
 	Read(offset uint64) ([]byte, error)
+	// Remove deleting all files and dir
+	Remove() error
 }
 
 type Log struct {
@@ -31,8 +34,8 @@ func (l *Log) Append(record entities.Record) (uint64, error) {
 
 func (l *Log) Read(offset uint64) (entities.Record, error) {
 	payload, err := l.storage.Read(offset)
-	if errors.Is(err, entities.ErrOffsetNotFound) {
-		return entities.Record{}, entities.ErrOffsetNotFound
+	if errors.Is(err, domain.ErrOffsetNotFound) {
+		return entities.Record{}, domain.ErrOffsetNotFound
 	}
 	if err != nil {
 		return entities.Record{}, err
@@ -43,4 +46,8 @@ func (l *Log) Read(offset uint64) (entities.Record, error) {
 		return entities.Record{}, err
 	}
 	return entities.Record{Value: record.Value, Offset: record.Offset}, nil
+}
+
+func (l *Log) Remove() error {
+	return l.storage.Remove()
 }

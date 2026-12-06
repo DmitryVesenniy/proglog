@@ -1,7 +1,6 @@
 package filelog
 
 import (
-	"fmt"
 	"io"
 	"os"
 	"path"
@@ -10,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/DmitryVesenniy/proglog/internal/domain/entities"
+	"github.com/DmitryVesenniy/proglog/internal/domain"
 )
 
 type Log struct {
@@ -121,7 +120,7 @@ func (l *Log) Read(off uint64) ([]byte, error) {
 	}
 
 	if s == nil || s.nextOffset <= off {
-		return nil, fmt.Errorf("%w: %d", entities.ErrOffsetNotFound, off)
+		return nil, domain.ErrOffsetOutOfRange{Offset: off}
 	}
 
 	return s.Read(off)

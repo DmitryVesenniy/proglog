@@ -5,6 +5,7 @@ import (
 
 	v1 "github.com/DmitryVesenniy/proglog/gen/log/v1"
 	"github.com/DmitryVesenniy/proglog/internal/adapters/journal"
+	"github.com/DmitryVesenniy/proglog/internal/domain"
 	"github.com/DmitryVesenniy/proglog/internal/domain/entities"
 	"github.com/DmitryVesenniy/proglog/internal/infrastructure/storage/filelog"
 	"github.com/DmitryVesenniy/proglog/internal/infrastructure/storage/memorylog"
@@ -42,7 +43,7 @@ func TestLogPreservesProtobufRecords(t *testing.T) {
 	require.Equal(t, []byte("new"), stored.Value)
 
 	_, err = log.Read(102)
-	require.ErrorIs(t, err, entities.ErrOffsetNotFound)
+	require.ErrorIs(t, err, domain.ErrOffsetNotFound)
 }
 
 func TestLogWithMemoryStorage(t *testing.T) {
@@ -57,5 +58,5 @@ func TestLogWithMemoryStorage(t *testing.T) {
 	require.Equal(t, entities.Record{Value: value, Offset: offset}, record)
 
 	_, err = log.Read(offset + 1)
-	require.ErrorIs(t, err, entities.ErrOffsetNotFound)
+	require.ErrorIs(t, err, domain.ErrOffsetNotFound)
 }
