@@ -1,0 +1,15 @@
+{
+    "CN": "Proglog Dev Root CA",
+    "key": {
+        "algo": "rsa",
+        "size": 2048
+    },
+    "names": [
+        {
+            "C": "BY",
+            "L": "Minsk",
+            "O": "Proglog Dev Company",
+            "OU": "CA Services"
+        }
+    ]
+}
