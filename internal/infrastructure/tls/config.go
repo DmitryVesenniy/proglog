@@ -15,8 +15,6 @@ var (
 	RootClientKeyFile    = configFile("root-client-key.pem")
 	NobodyClientCertFile = configFile("nobody-client.pem")
 	NobodyClientKeyFile  = configFile("nobody-client-key.pem")
-	ACLModelFile         = "../../../configs/cfssl/model.conf"
-	ACLPolicyFile        = "../../../configs/cfssl/policy.csv"
 )
 
 func configFile(filename string) string {

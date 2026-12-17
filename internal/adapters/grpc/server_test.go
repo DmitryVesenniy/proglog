@@ -10,6 +10,7 @@ import (
 	v1 "github.com/DmitryVesenniy/proglog/gen/log/v1"
 	"github.com/DmitryVesenniy/proglog/internal/adapters/journal"
 	"github.com/DmitryVesenniy/proglog/internal/auth"
+	"github.com/DmitryVesenniy/proglog/internal/infrastructure/config"
 	"github.com/DmitryVesenniy/proglog/internal/infrastructure/storage/filelog"
 	"github.com/DmitryVesenniy/proglog/internal/infrastructure/tls"
 	"github.com/stretchr/testify/require"
@@ -101,7 +102,7 @@ func setupTest(t *testing.T, fn func(*Config)) (
 
 	clog := journal.New(storage)
 
-	authorizer := auth.New(tls.ACLModelFile, tls.ACLPolicyFile)
+	authorizer := auth.New(config.ACLModelFile, config.ACLPolicyFile)
 	cfg = &Config{
 		CommitLog:  clog,
 		Authorizer: authorizer,
