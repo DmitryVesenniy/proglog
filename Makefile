@@ -14,18 +14,26 @@ gencert: init
 	trap 'exit 1' HUP INT TERM; \
 	cfssl gencert -initca configs/cfssl/ca-csr.json > "$$work/result.json"; \
 	cfssljson -bare "$$work/ca" < "$$work/result.json"; \
-	for profile in server client; do \
+	for name in server client root-client nobody-client; do \
+		profile=$$name; \
+		cn=; \
+		case "$$name" in \
+			root-client|nobody-client) profile=client; cn=$${name%-client} ;; \
+		esac; \
 		cfssl gencert \
 			-ca="$$work/ca.pem" \
 			-ca-key="$$work/ca-key.pem" \
 			-config=configs/cfssl/ca-config.json \
 			-profile="$$profile" \
+			-cn="$$cn" \
 			"configs/cfssl/$$profile-csr.json" > "$$work/result.json"; \
-		cfssljson -bare "$$work/$$profile" < "$$work/result.json"; \
+		cfssljson -bare "$$work/$$name" < "$$work/result.json"; \
 	done; \
 	mv "$$work/ca.pem" "$$work/ca-key.pem" "$$work/ca.csr" \
 		"$$work/server.pem" "$$work/server-key.pem" "$$work/server.csr" \
 		"$$work/client.pem" "$$work/client-key.pem" "$$work/client.csr" \
+		"$$work/root-client.pem" "$$work/root-client-key.pem" "$$work/root-client.csr" \
+		"$$work/nobody-client.pem" "$$work/nobody-client-key.pem" "$$work/nobody-client.csr" \
 		"$(CONFIG_PATH)/"
 
 .PHONY: test

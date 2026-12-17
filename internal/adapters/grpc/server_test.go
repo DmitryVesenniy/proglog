@@ -7,11 +7,14 @@ import (
 	"testing"
 
 	api "github.com/DmitryVesenniy/proglog/gen/log/v1"
+	v1 "github.com/DmitryVesenniy/proglog/gen/log/v1"
 	"github.com/DmitryVesenniy/proglog/internal/adapters/journal"
+	"github.com/DmitryVesenniy/proglog/internal/auth"
 	"github.com/DmitryVesenniy/proglog/internal/infrastructure/storage/filelog"
 	"github.com/DmitryVesenniy/proglog/internal/infrastructure/tls"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/status"
 )
@@ -19,23 +22,26 @@ import (
 func TestServer(t *testing.T) {
 	for scenario, fn := range map[string]func(
 		t *testing.T,
-		client api.LogServiceClient,
+		rootClient api.LogServiceClient,
+		nobodyClient api.LogServiceClient,
 		config *Config,
 	){
 		"produce/consume a message to/from the log succeeeds": testProduceConsume,
 		"produce/consume stream succeeds":                     testProduceConsumeStream,
 		"consume past log boundary fails":                     testConsumePastBoundary,
+		"unauthorized fails":                                  testUnauthorized,
 	} {
 		t.Run(scenario, func(t *testing.T) {
-			client, config, teardown := setupTest(t, nil)
+			rootClient, nobodyClient, config, teardown := setupTest(t, nil)
 			defer teardown()
-			fn(t, client, config)
+			fn(t, rootClient, nobodyClient, config)
 		})
 	}
 }
 
 func setupTest(t *testing.T, fn func(*Config)) (
-	client api.LogServiceClient,
+	rootClient api.LogServiceClient,
+	nobodyClient api.LogServiceClient,
 	cfg *Config,
 	teardown func(),
 ) {
@@ -44,16 +50,37 @@ func setupTest(t *testing.T, fn func(*Config)) (
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 
-	clientTLSConfig, err := tls.SetupTLSConfig(tls.TLSConfig{
-		CertFile: tls.ClientCertFile,
-		KeyFile:  tls.ClientKeyFile,
-		CAFile:   tls.CAFile,
-	})
-	require.NoError(t, err)
+	newClient := func(crtPath, keyPath string) (
+		*grpc.ClientConn,
+		v1.LogServiceClient,
+	) {
+		tlsConfig, err := tls.SetupTLSConfig(tls.TLSConfig{
+			CertFile: crtPath,
+			KeyFile:  keyPath,
+			CAFile:   tls.CAFile,
+			Server:   false,
+		})
+		require.NoError(t, err)
 
-	clientCreds := credentials.NewTLS(clientTLSConfig)
-	cc, err := grpc.NewClient(l.Addr().String(), grpc.WithTransportCredentials(clientCreds))
-	require.NoError(t, err)
+		clientCreds := credentials.NewTLS(tlsConfig)
+		conn, err := grpc.NewClient(l.Addr().String(), grpc.WithTransportCredentials(clientCreds))
+		require.NoError(t, err)
+
+		client := api.NewLogServiceClient(conn)
+		return conn, client
+	}
+
+	var rootConn *grpc.ClientConn
+	rootConn, rootClient = newClient(
+		tls.RootClientCertFile,
+		tls.RootClientKeyFile,
+	)
+
+	var nobodyConn *grpc.ClientConn
+	nobodyConn, nobodyClient = newClient(
+		tls.NobodyClientCertFile,
+		tls.NobodyClientKeyFile,
+	)
 
 	serverTLSConfig, err := tls.SetupTLSConfig(tls.TLSConfig{
 		CertFile:      tls.ServerCertFile,
@@ -74,8 +101,10 @@ func setupTest(t *testing.T, fn func(*Config)) (
 
 	clog := journal.New(storage)
 
+	authorizer := auth.New(tls.ACLModelFile, tls.ACLPolicyFile)
 	cfg = &Config{
-		CommitLog: clog,
+		CommitLog:  clog,
+		Authorizer: authorizer,
 	}
 	if fn != nil {
 		fn(cfg)
@@ -88,23 +117,21 @@ func setupTest(t *testing.T, fn func(*Config)) (
 		server.Serve(l)
 	}()
 
-	client = api.NewLogServiceClient(cc)
-
-	return client, cfg, func() {
+	return rootClient, nobodyClient, cfg, func() {
 		server.Stop()
-		cc.Close()
+		rootConn.Close()
+		nobodyConn.Close()
 		l.Close()
-		clog.Remove()
 	}
 }
 
-func testProduceConsume(t *testing.T, client api.LogServiceClient, config *Config) {
+func testProduceConsume(t *testing.T, rootClient api.LogServiceClient, nobodyClient api.LogServiceClient, config *Config) {
 	ctx := context.Background()
 	want := &api.Record{
 		Value: []byte("hello world"),
 	}
 
-	produce, err := client.Produce(
+	produce, err := rootClient.Produce(
 		ctx,
 		&api.ProduceRequest{
 			Record: want,
@@ -112,7 +139,7 @@ func testProduceConsume(t *testing.T, client api.LogServiceClient, config *Confi
 	)
 	require.NoError(t, err)
 
-	consume, err := client.Consume(ctx, &api.ConsumeRequest{
+	consume, err := rootClient.Consume(ctx, &api.ConsumeRequest{
 		Offset: produce.Offset,
 	})
 	require.NoError(t, err)
@@ -122,19 +149,20 @@ func testProduceConsume(t *testing.T, client api.LogServiceClient, config *Confi
 
 func testConsumePastBoundary(
 	t *testing.T,
-	client api.LogServiceClient,
+	rootClient api.LogServiceClient,
+	nobodyClient api.LogServiceClient,
 	config *Config,
 ) {
 	ctx := context.Background()
 
-	produce, err := client.Produce(ctx, &api.ProduceRequest{
+	produce, err := rootClient.Produce(ctx, &api.ProduceRequest{
 		Record: &api.Record{
 			Value: []byte("hello world"),
 		},
 	})
 	require.NoError(t, err)
 
-	consume, err := client.Consume(ctx, &api.ConsumeRequest{
+	consume, err := rootClient.Consume(ctx, &api.ConsumeRequest{
 		Offset: produce.Offset + 1,
 	})
 	if consume != nil {
@@ -151,7 +179,8 @@ func testConsumePastBoundary(
 
 func testProduceConsumeStream(
 	t *testing.T,
-	client api.LogServiceClient,
+	rootClient api.LogServiceClient,
+	nobodyClient api.LogServiceClient,
 	config *Config,
 ) {
 	ctx := context.Background()
@@ -165,7 +194,7 @@ func testProduceConsumeStream(
 	}}
 
 	{
-		stream, err := client.ProduceStream(ctx)
+		stream, err := rootClient.ProduceStream(ctx)
 		require.NoError(t, err)
 
 		for offset, record := range records {
@@ -187,7 +216,7 @@ func testProduceConsumeStream(
 	}
 
 	{
-		stream, err := client.ConsumeStream(
+		stream, err := rootClient.ConsumeStream(
 			ctx,
 			&api.ConsumeStreamRequest{Offset: 0},
 		)
@@ -201,5 +230,38 @@ func testProduceConsumeStream(
 				Offset: uint64(i),
 			})
 		}
+	}
+}
+
+func testUnauthorized(
+	t *testing.T,
+	rootClient api.LogServiceClient,
+	nobodyClient api.LogServiceClient,
+	config *Config,
+) {
+	ctx := context.Background()
+	produce, err := nobodyClient.Produce(ctx,
+		&api.ProduceRequest{
+			Record: &api.Record{
+				Value: []byte("hello world"),
+			},
+		},
+	)
+	if produce != nil {
+		t.Fatalf("produce response should be nil")
+	}
+	gotCode, wantCode := status.Code(err), codes.PermissionDenied
+	if gotCode != wantCode {
+		t.Fatalf("got code: %d, want: %d", gotCode, wantCode)
+	}
+	consume, err := nobodyClient.Consume(ctx, &api.ConsumeRequest{
+		Offset: 0,
+	})
+	if consume != nil {
+		t.Fatalf("consume response should be nil")
+	}
+	gotCode, wantCode = status.Code(err), codes.PermissionDenied
+	if gotCode != wantCode {
+		t.Fatalf("got code: %d, want: %d", gotCode, wantCode)
 	}
 }
