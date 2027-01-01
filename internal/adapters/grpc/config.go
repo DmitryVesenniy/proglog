@@ -11,7 +11,6 @@ type Authorizer interface {
 }
 
 type Config struct {
-	Port       int
 	CommitLog  CommitLog
 	Authorizer Authorizer
 }

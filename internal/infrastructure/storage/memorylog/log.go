@@ -44,3 +44,7 @@ func (c *Log) Remove() error {
 	c.records = nil
 	return nil
 }
+
+func (c *Log) Close() error {
+	return nil
+}

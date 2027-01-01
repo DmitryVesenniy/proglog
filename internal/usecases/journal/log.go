@@ -16,6 +16,8 @@ type Storage interface {
 	Read(offset uint64) ([]byte, error)
 	// Remove deleting all files and dir
 	Remove() error
+
+	Close() error
 }
 
 type Log struct {
@@ -50,4 +52,8 @@ func (l *Log) Read(offset uint64) (entities.Record, error) {
 
 func (l *Log) Remove() error {
 	return l.storage.Remove()
+}
+
+func (l *Log) Close() error {
+	return l.storage.Close()
 }

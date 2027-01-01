@@ -36,9 +36,13 @@ gencert: init
 		"$$work/nobody-client.pem" "$$work/nobody-client-key.pem" "$$work/nobody-client.csr" \
 		"$(CONFIG_PATH)/"
 
-.PHONY: test
-test:
+.PHONY: test_race
+test_race:
 	go test -race ./...
+
+.PHONY: test_debug
+test_debug:
+	go test -v ./internal/adapters/grpc -args -debug=true
 
 .PHONY: compile
 compile:

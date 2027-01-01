@@ -4,11 +4,11 @@ import (
 	"testing"
 
 	v1 "github.com/DmitryVesenniy/proglog/gen/log/v1"
-	"github.com/DmitryVesenniy/proglog/internal/adapters/journal"
 	"github.com/DmitryVesenniy/proglog/internal/domain"
 	"github.com/DmitryVesenniy/proglog/internal/domain/entities"
 	"github.com/DmitryVesenniy/proglog/internal/infrastructure/storage/filelog"
 	"github.com/DmitryVesenniy/proglog/internal/infrastructure/storage/memorylog"
+	"github.com/DmitryVesenniy/proglog/internal/usecases/journal"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
 )
